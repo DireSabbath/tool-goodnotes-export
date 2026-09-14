@@ -1,0 +1,5 @@
+# Parser: GitHub Kaih1825/parser-for-goodnotes (pip name goodnotes-document-parser)
+goodnotes-document-parser @ git+https://github.com/Kaih1825/parser-for-goodnotes.git
+PyMuPDF>=1.24
+cairosvg>=2.7
+numpy
