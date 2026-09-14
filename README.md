@@ -15,10 +15,10 @@
 | 语言 | Python 3.11+ |
 | 解析 | [Kaih1825/parser-for-goodnotes](https://github.com/Kaih1825/parser-for-goodnotes)（pip：`goodnotes-document-parser` / `goodnotes_re`） |
 | 笔记 PDF | 解析器把页面渲成 SVG，再经 CairoSVG 合成多页 PDF |
-| 原课件 | 直接从 zip 附件抽出 `%PDF-` 成员 |
+| 原课件 | 从 zip 抽出 `%PDF-` 成员后，用 PyMuPDF 去掉首尾视觉空白页（`--keep-blank-pages` 可保留） |
 | 录音 | `GoodNotesDocument.export_audio`，容器多为 MPEG-4 (`ftyp`) |
 
-`.goodnotes` 本身是 zip：`notes/` 里是 protobuf 页数据，`attachments/` 里是 PDF / 音频。
+`.goodnotes` 本身是 zip：`notes/` 里是 protobuf 页数据，`attachments/` 里是 PDF / 音频。附件里的原课件有时会在真正的幻灯片前后垫 Letter 空白页，默认裁掉，只留下有内容的页面。
 
 ## 安装
 
@@ -35,12 +35,13 @@ Windows 上 CairoSVG 需要本机有 Cairo。若 `gn-export-pdf` / 本脚本在�
 ```powershell
 python export_goodnotes.py "笔记.goodnotes"
 python export_goodnotes.py "笔记.goodnotes" -o .\out
+python export_goodnotes.py "笔记.goodnotes" --keep-blank-pages
 ```
 
 默认写到输入文件同目录：
 
 - `{文件名}.pdf` — 带手写
-- `{文件名}-original.pdf` — 原课件（多份则 `-2`、`-3`）
+- `{文件名}-original.pdf` — 原课件（多份则 `-2`、`-3`；默认已去掉首尾空白页）
 - `{文件名}-audio.m4a` — 录音（多段则 `-2`）
 
 也可直接用上游 CLI：
@@ -52,4 +53,4 @@ gn-export-pdf -a -o notes.pdf notebook.goodnotes
 
 ## 本机验证过的例子
 
-`3公司财务整体逻辑.goodnotes`：13 页带手写 PDF + 77 页原课件 + 约 4 分 55 秒录音。源文件不入库。
+`3公司财务整体逻辑.goodnotes`：13 页带手写 PDF + 13 页原课件（附件里原为 77 页，首尾 Letter 空白页已裁掉）+ 约 4 分 55 秒录音。源文件不入库。

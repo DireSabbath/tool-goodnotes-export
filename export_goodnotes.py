@@ -7,6 +7,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+import pymupdf
 from goodnotes_re import GoodNotesDocument, write_pdf
 
 
@@ -45,7 +46,50 @@ def export_annotated_pdf(document: GoodNotesDocument, dest: Path) -> Path:
     return write_pdf(document, dest, parse_all=True)
 
 
-def export_attached_pdfs(archive: Path, dest_dir: Path, stem: str) -> list[Path]:
+def _page_is_blank(page: pymupdf.Page, threshold: float = 0.005) -> bool:
+    if page.get_images() or page.get_text().strip():
+        return False
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(0.2, 0.2), colorspace=pymupdf.csGRAY)
+    total = max(pix.width * pix.height, 1)
+    nonwhite = sum(1 for b in pix.samples if b < 248)
+    return (nonwhite / total) < threshold
+
+
+def strip_leading_trailing_blank_pages(pdf_path: Path) -> Path:
+    """Drop visually empty pages at the start and end of an attached original PDF."""
+    doc = pymupdf.open(pdf_path)
+    blanks = [_page_is_blank(page) for page in doc]
+    n = len(blanks)
+    start = 0
+    while start < n and blanks[start]:
+        start += 1
+    end = n - 1
+    while end >= start and blanks[end]:
+        end -= 1
+
+    if start == 0 and end == n - 1:
+        doc.close()
+        return pdf_path
+    if end < start:
+        doc.close()
+        return pdf_path
+
+    out = pymupdf.open()
+    out.insert_pdf(doc, from_page=start, to_page=end)
+    tmp = pdf_path.with_name(pdf_path.stem + ".stripped.tmp.pdf")
+    out.save(tmp, deflate=True, garbage=4)
+    out.close()
+    doc.close()
+    tmp.replace(pdf_path)
+    return pdf_path
+
+
+def export_attached_pdfs(
+    archive: Path,
+    dest_dir: Path,
+    stem: str,
+    strip_blanks: bool = True,
+) -> list[Path]:
     written: list[Path] = []
     with zipfile.ZipFile(archive) as zf:
         pdfs = []
@@ -61,6 +105,8 @@ def export_attached_pdfs(archive: Path, dest_dir: Path, stem: str) -> list[Path]
             suffix = "" if index == 0 else f"-{index + 1}"
             out = _unique_path(dest_dir / f"{stem}-original{suffix}.pdf")
             out.write_bytes(zf.read(info.filename))
+            if strip_blanks:
+                strip_leading_trailing_blank_pages(out)
             written.append(out)
     return written
 
@@ -78,14 +124,18 @@ def export_recordings(document: GoodNotesDocument, dest_dir: Path, stem: str) ->
     return written
 
 
-def export_all(source: Path, dest_dir: Path) -> dict[str, list[Path] | Path]:
+def export_all(
+    source: Path,
+    dest_dir: Path,
+    strip_blanks: bool = True,
+) -> dict[str, list[Path] | Path]:
     dest_dir.mkdir(parents=True, exist_ok=True)
     stem = source.stem
     annotated = dest_dir / f"{stem}.pdf"
     with GoodNotesDocument.open(source) as document:
         notes_pdf = export_annotated_pdf(document, annotated)
         audio_paths = export_recordings(document, dest_dir, stem)
-    originals = export_attached_pdfs(source, dest_dir, stem)
+    originals = export_attached_pdfs(source, dest_dir, stem, strip_blanks=strip_blanks)
     return {"notes_pdf": notes_pdf, "original_pdfs": originals, "audio": audio_paths}
 
 
@@ -101,6 +151,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Output directory (default: same folder as the input file)",
     )
+    parser.add_argument(
+        "--keep-blank-pages",
+        action="store_true",
+        help="Keep leading/trailing blank pages in attached original PDFs",
+    )
     args = parser.parse_args(argv)
 
     source = args.document.expanduser().resolve()
@@ -109,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     dest_dir = (args.output_dir or source.parent).expanduser().resolve()
-    result = export_all(source, dest_dir)
+    result = export_all(source, dest_dir, strip_blanks=not args.keep_blank_pages)
     print(f"notes pdf: {result['notes_pdf']}")
     for path in result["original_pdfs"]:
         print(f"original pdf: {path}")
