@@ -1,0 +1,27 @@
+# runtime / local
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# secrets
+.env
+.env.*
+credentials.json
+*secret*
+*token*
+
+# conversion outputs and source notebooks (keep the repo as tooling only)
+*.goodnotes
+*.pdf
+*.m4a
+*.m4v
+*.mp3
+*.mp4
+*.wav
+
+# os
+.DS_Store
+Thumbs.db
