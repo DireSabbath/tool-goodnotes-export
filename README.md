@@ -1,5 +1,7 @@
 # goodnotes-export
 
+> [English](README.en.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [日本語](README.ja.md) | [Português](README.pt.md) | [한국어](README.ko.md) | [العربية](README.ar.md) | [Русский](README.ru.md) | [Italiano](README.it.md)
+
 把 GoodNotes 5/6 的 `.goodnotes` 一次性导出成三样东西：
 
 1. **带手写的笔记 PDF**（圈画、荧光笔、矢量笔迹）
